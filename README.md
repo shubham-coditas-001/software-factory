@@ -20,6 +20,8 @@ status.mjs reports to Factory Floor: pipeline at start, heartbeat every 60 s, st
 new GitHub issues are picked up and run as change requests; every green round is pushed to main
 ```
 
+For a stage-by-stage walkthrough of a whole job, see [FLOW.md](FLOW.md).
+
 How each judging criterion is covered:
 
 | Criterion | Where |
