@@ -1,0 +1,36 @@
+{
+  "team": "the last commit ",
+  "harness": "pi",
+  "provider": "gateway",
+  "models": {
+    "scout": "qwen3-coder-next",
+    "spec": "qwen3-coder-next",
+    "planner": "qwen3-coder-next",
+    "tester": "qwen3-coder-next",
+    "builder": "qwen3-coder-next",
+    "acceptance": "qwen3-coder-next",
+    "standards": "qwen3-coder-next"
+  },
+  "contextWindow": 128000,
+  "maxTokens": 16000,
+  "maxBuildRounds": 5,
+  "agentTimeoutMs": 2400000,
+  "gateTimeoutMs": 900000,
+  "status": {
+    "url": "",
+    "intervalSeconds": 180,
+    "authHeader": ""
+  },
+  "pricing": {
+    "inputPerMTok": 0,
+    "outputPerMTok": 0
+  },
+  "git": {
+    "name": "factory-bot",
+    "email": "factory-bot@users.noreply.github.com"
+  },
+  "links": {
+    "deploy": ""
+  },
+  "issuePollSeconds": 60
+}

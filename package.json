@@ -1,0 +1,11 @@
+{
+  "name": "software-factory",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "npm --prefix ui install && npm --prefix ui run build",
+    "ui:build": "npm --prefix ui run build",
+    "ui:dev": "npm --prefix ui run dev",
+    "start": "node server.mjs"
+  }
+}
