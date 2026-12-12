@@ -24,6 +24,7 @@ export type Doctor = {
   env: { name: string; set: boolean; required: boolean }[]
   unsetModels: string[]
   teamSet: boolean
+  githubToken: boolean
   sunsetToken: boolean
 }
 
@@ -72,6 +73,7 @@ export const api = {
   models: () => call<{ count: number; models: Model[] }>("POST", "/api/models", {}),
   testModel: (model: string) => call<{ ok: boolean; ms: number; reply: string }>("POST", "/api/test-model", { model }),
   start: (mode: "run" | "change" | "validate", repo: string, task: string) => call<{ started: boolean }>("POST", "/api/runs", { mode, repo, task }),
+  clone: (url: string, dir: string) => call<{ repo: string }>("POST", "/api/clone", { url, dir }),
   stop: () => call<{ stopping: boolean }>("POST", "/api/stop", {}),
   state: (repo: string) => call<RunState>("GET", `/api/state?repo=${encodeURIComponent(repo)}`),
   doc: (repo: string, name: string) => call<{ name: string; content: string }>("GET", `/api/doc?repo=${encodeURIComponent(repo)}&name=${encodeURIComponent(name)}`),

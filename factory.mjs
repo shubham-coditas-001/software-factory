@@ -29,6 +29,18 @@ if (existsSync(envFile)) {
   }
 }
 
+// GITHUB_TOKEN (from .env or the shell) authenticates every git and gh call of this process and its
+// children (zeroshot agents included) for private repos. It goes through environment-only git config,
+// so it is never written into the target repo's .git/config or a remote URL.
+if (process.env.GITHUB_TOKEN) {
+  const tok = process.env.GITHUB_TOKEN.trim();
+  process.env.GH_TOKEN ||= tok;
+  const n = Number(process.env.GIT_CONFIG_COUNT || 0);
+  process.env.GIT_CONFIG_COUNT = String(n + 1);
+  process.env[`GIT_CONFIG_KEY_${n}`] = "http.https://github.com/.extraheader";
+  process.env[`GIT_CONFIG_VALUE_${n}`] = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${tok}`).toString("base64")}`;
+}
+
 const die = (msg) => { console.error(`factory: ${msg}`); process.exit(1); };
 const run = (bin, args, o = {}) => spawnSync(bin, args, { encoding: "utf8", shell: isWin, ...o });
 const git = (repo, args) => run("git", ["-C", repo, ...args], { shell: false });
@@ -220,7 +232,7 @@ switch (cmd) {
       const r = run(bin, a);
       console.log(`${bin.padEnd(9)} ${r.status === 0 ? (r.stdout || r.stderr).trim().split("\n")[0] : "MISSING"}`);
     }
-    for (const k of ["GATEWAY_BASE_URL", "GATEWAY_API_KEY", "GATEWAY_API", "FACTORY_STATUS_URL", "FACTORY_STATUS_AUTH"]) {
+    for (const k of ["GATEWAY_BASE_URL", "GATEWAY_API_KEY", "GATEWAY_API", "FACTORY_STATUS_URL", "FACTORY_STATUS_AUTH", "GITHUB_TOKEN"]) {
       console.log(`${k.padEnd(20)} ${process.env[k] ? "set" : "not set"}`);
     }
     break;
@@ -258,8 +270,13 @@ switch (cmd) {
   case "clone": {
     const [url, dir] = rest;
     if (!url || !dir) die("usage: node factory.mjs clone <git-url> <dir>");
-    run("gh", ["auth", "setup-git"]); // lets git use the gh token for private https repos
+    if (!process.env.GITHUB_TOKEN) run("gh", ["auth", "setup-git"]); // fall back to the gh login for private https repos
     const r = run("git", ["clone", url, dir], { shell: false, stdio: "inherit" });
+    if (r.status === 0) {
+      const cfg = CFG();
+      git(dir, ["config", "user.name", cfg.git?.name || "factory-bot"]);
+      git(dir, ["config", "user.email", cfg.git?.email || "factory-bot@users.noreply.github.com"]);
+    }
     process.exit(r.status ?? 1);
   }
   case "done": {

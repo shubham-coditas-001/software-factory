@@ -18,8 +18,8 @@ const PORT = Number(process.env.FACTORY_UI_PORT || 4600);
 const HOST = "127.0.0.1";
 const isWin = process.platform === "win32";
 
-const ENV_KEYS = ["GATEWAY_BASE_URL", "GATEWAY_API_KEY", "GATEWAY_API", "FACTORY_STATUS_URL", "FACTORY_STATUS_AUTH"];
-const SECRET_KEYS = new Set(["GATEWAY_API_KEY", "FACTORY_STATUS_AUTH"]);
+const ENV_KEYS = ["GATEWAY_BASE_URL", "GATEWAY_API_KEY", "GATEWAY_API", "FACTORY_STATUS_URL", "FACTORY_STATUS_AUTH", "GITHUB_TOKEN"];
+const SECRET_KEYS = new Set(["GATEWAY_API_KEY", "FACTORY_STATUS_AUTH", "GITHUB_TOKEN"]);
 const AGENTS = ["scout", "spec", "planner", "tester", "builder", "acceptance", "standards"];
 // Buildathon rule: at run time the factory uses free or open models. No Claude, no Opus.
 const FORBIDDEN_MODEL = /claude|anthropic|opus|sonnet|haiku/i;
@@ -248,6 +248,7 @@ const routes = {
       env: ENV_KEYS.map((k) => ({ name: k, set: Boolean(env[k]), required: k.startsWith("GATEWAY_") })),
       unsetModels,
       teamSet: Boolean(config.team) && !String(config.team).startsWith("CHANGE-ME"),
+      githubToken: Boolean(env.GITHUB_TOKEN),
       sunsetToken: /npm\.therixai\.com\/:_authToken=\S+/.test(npmrc),
     };
   },
@@ -286,6 +287,35 @@ const routes = {
     if (mode === "change" && proc.child) await new Promise((r) => setTimeout(r, 1500));
     startFactory(mode, repo, mode === "validate" ? "validation" : String(task).trim());
     return { started: true };
+  },
+
+  // Clone a (private) GitHub repo with the factory's GITHUB_TOKEN. The factory process does the clone,
+  // so the trail shows the factory fetched the repo, not a person.
+  "POST /api/clone": async (req) => {
+    const { url: repoUrl, dir } = await readBody(req);
+    const u = String(repoUrl || "").trim();
+    if (!/^(https:\/\/github\.com\/|git@github\.com:)[\w.-]+\/[\w.-]+?(\.git)?\/?$/.test(u)) throw httpError(400, "Give a GitHub repo URL, like https://github.com/org/repo");
+    if (proc.child) throw httpError(409, "A factory run is going. Stop it before cloning.");
+    const name = u.replace(/\/$/, "").replace(/\.git$/, "").split(/[/:]/).pop();
+    const target = resolve(ROOT, String(dir || "").trim() || join("..", name));
+    if (existsSync(target) && readdirSync(target).length) throw httpError(400, `${target} already exists and isn't empty. Pick another folder.`);
+    const env = { ...process.env };
+    for (const k of ENV_KEYS) delete env[k];
+    env.GIT_TERMINAL_PROMPT = "0"; // fail fast instead of waiting for a password
+    pushOutput(`$ node factory.mjs clone ${u} ${target}`);
+    const r = await new Promise((done) => {
+      const c = spawn(process.execPath, [join(ROOT, "factory.mjs"), "clone", u, target], { cwd: ROOT, env, windowsHide: true });
+      let out = "";
+      const on = (b) => { out += b; pushOutput(b); };
+      c.stdout.on("data", on); c.stderr.on("data", on);
+      const t = setTimeout(() => c.kill(), 300000);
+      c.on("close", (code) => { clearTimeout(t); done({ code, out }); });
+    });
+    if (r.code !== 0) {
+      const hint = /could not read Username|Authentication failed|not found|403|401/i.test(r.out) ? " Check the GitHub token in Keys & models: it needs read and write access to this repo." : "";
+      throw httpError(502, `Clone failed.${hint} ${r.out.trim().split("\n").slice(-2).join(" ").slice(0, 300)}`);
+    }
+    return { repo: target };
   },
 
   "POST /api/stop": () => { stopFactory(); return { stopping: true }; },

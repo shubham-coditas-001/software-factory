@@ -173,6 +173,20 @@ function RunPanel({ repo, setRepo, state, onChange, goSettings }: {
 
   useEffect(() => { localStorage.setItem(TASK_KEY, task) }, [task])
 
+  const [cloneUrl, setCloneUrl] = useState("")
+  const [cloneDir, setCloneDir] = useState("")
+  const clone = async () => {
+    setBusy("clone"); setError(null)
+    try {
+      const r = await api.clone(cloneUrl.trim(), cloneDir.trim())
+      setRepo(r.repo)
+      toast.success(`Cloned into ${r.repo}`)
+      onChange()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally { setBusy(null) }
+  }
+
   const start = async (mode: "run" | "change" | "validate") => {
     setBusy(mode); setError(null)
     try {
@@ -196,6 +210,15 @@ function RunPanel({ repo, setRepo, state, onChange, goSettings }: {
           </CardHeader>
           <CardContent>
             <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="cloneUrl">Clone from GitHub</FieldLabel>
+                <Input id="cloneUrl" mono value={cloneUrl} onChange={(e) => setCloneUrl(e.target.value)} placeholder="https://github.com/org/private-repo" />
+                <Input id="cloneDir" mono value={cloneDir} onChange={(e) => setCloneDir(e.target.value)} placeholder="folder (default ../<repo name>)" />
+                <FieldDescription>The factory clones it with the GitHub token from Keys &amp; models, then fills in Target repo below.</FieldDescription>
+                <div className="row">
+                  <Button variant="secondary" onClick={clone} loading={busy === "clone"} disabled={running || !cloneUrl.trim()}>Clone repo</Button>
+                </div>
+              </Field>
               <Field>
                 <FieldLabel htmlFor="repo" required>Target repo</FieldLabel>
                 <Input id="repo" mono value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="../app" required />
@@ -432,7 +455,7 @@ function SettingsPanel() {
     try {
       const s = await api.settings()
       setSettings(s)
-      setEnv({ ...s.env, GATEWAY_API_KEY: "", FACTORY_STATUS_AUTH: "" })
+      setEnv({ ...s.env, GATEWAY_API_KEY: "", FACTORY_STATUS_AUTH: "", GITHUB_TOKEN: "" })
       setCfg(s.config)
     } catch (e) { setError((e as Error).message) }
   }, [])
@@ -448,7 +471,7 @@ function SettingsPanel() {
     setBusy("save"); setError(null)
     try {
       const s = await api.saveSettings({ env, config: cfg })
-      setSettings(s); setEnv({ ...s.env, GATEWAY_API_KEY: "", FACTORY_STATUS_AUTH: "" }); setCfg(s.config)
+      setSettings(s); setEnv({ ...s.env, GATEWAY_API_KEY: "", FACTORY_STATUS_AUTH: "", GITHUB_TOKEN: "" }); setCfg(s.config)
       toast.success("Saved to factory/.env and factory.config.json")
     } catch (e) { setError((e as Error).message) } finally { setBusy(null) }
   }
@@ -541,6 +564,13 @@ function SettingsPanel() {
                 <Input id="sauth" mono type="password" autoComplete="off" value={env.FACTORY_STATUS_AUTH ?? ""}
                   onChange={(e) => setEnv({ ...env, FACTORY_STATUS_AUTH: e.target.value })}
                   placeholder={settings.secretsSet.FACTORY_STATUS_AUTH ? `saved ${settings.env.FACTORY_STATUS_AUTH}` : "Authorization: Bearer …"} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="ghtok">GitHub token (GITHUB_TOKEN)</FieldLabel>
+                <Input id="ghtok" mono type="password" autoComplete="off" value={env.GITHUB_TOKEN ?? ""}
+                  onChange={(e) => setEnv({ ...env, GITHUB_TOKEN: e.target.value })}
+                  placeholder={settings.secretsSet.GITHUB_TOKEN ? `saved ${settings.env.GITHUB_TOKEN}: type to replace` : "ghp_… or github_pat_…"} />
+                <FieldDescription>Clones the private repo, pushes to main and reads new issues. Needs Contents (read and write) and Issues (read) access. Kept in factory/.env only, never in the target repo.</FieldDescription>
               </Field>
               <Grid>
                 <GridItem span={6}>
@@ -660,6 +690,7 @@ function HealthPanel() {
     ...d.env.map((e) => ({ name: e.name, ok: e.set || !e.required, detail: e.set ? "set" : e.required ? "not set" : "not set (optional)", fix: e.set ? "" : "Keys & models tab" })),
     { name: "team", ok: d.teamSet, detail: d.teamSet ? "set" : "not set", fix: d.teamSet ? "" : "Keys & models tab" },
     { name: "models", ok: d.unsetModels.length === 0, detail: d.unsetModels.length ? `not set: ${d.unsetModels.join(", ")}` : "all agents have a model", fix: d.unsetModels.length ? "Keys & models tab" : "" },
+    { name: "GitHub token", ok: d.githubToken, detail: d.githubToken ? "set in factory/.env" : "missing (falls back to gh auth login)", fix: d.githubToken ? "" : "Add it under Keys & models so the factory can clone, push and read issues on its own" },
     { name: "Sunset UI registry token", ok: d.sunsetToken, detail: d.sunsetToken ? "found in ~/.npmrc" : "missing", fix: d.sunsetToken ? "" : "Sign in at npm.therixai.com and add the token to ~/.npmrc" },
   ] : []
   const allOk = rows.length > 0 && rows.every((r) => r.ok)
