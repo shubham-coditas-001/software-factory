@@ -3,13 +3,13 @@
   "harness": "pi",
   "provider": "gateway",
   "models": {
-    "scout": "qwen3-coder-next",
-    "spec": "qwen3-coder-next",
-    "planner": "qwen3-coder-next",
-    "tester": "qwen3-coder-next",
-    "builder": "qwen3-coder-next",
-    "acceptance": "qwen3-coder-next",
-    "standards": "qwen3-coder-next"
+    "scout": "z-ai/glm-5.3-flash",
+    "spec": "z-ai/glm-5.3-flash",
+    "planner": "deepseek/deepseek-v4.1-flash",
+    "tester": "deepseek/deepseek-v4.1-flash",
+    "builder": "deepseek/deepseek-v4.1-flash",
+    "acceptance": "z-ai/glm-5.3-flash",
+    "standards": "z-ai/glm-5.3-flash"
   },
   "contextWindow": 128000,
   "maxTokens": 16000,
